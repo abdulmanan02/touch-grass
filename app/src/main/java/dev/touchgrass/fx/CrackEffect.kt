@@ -23,7 +23,9 @@ class CrackEffect(feedback: Feedback) : Effect(feedback) {
     /** Another app's touches arrive without a position (Android hides it), so fall back to random. */
     fun touch(px: Float, py: Float) {
         if (level <= 0.001f || sinceSpawn < 0.8f || impacts.size >= MAX) return
-        if (px == 0f && py == 0f) spawn() else spawn(px / w, py / h)
+        val hidden = px == 0f && py == 0f
+        android.util.Log.i("TouchGrass", if (hidden) "crack from tap, position hidden" else "crack from tap")
+        if (hidden) spawn() else spawn(px / w, py / h)
     }
 
     override fun draw(c: Canvas, level: Float, scene: Scene, t: Float, dt: Float) {

@@ -107,10 +107,12 @@ class DeviceTest {
         shot("ui_home")
         for (type in EffectType.entries) {
             onMain { Overlay.startPreview(app, listOf(type), Store.settings.value) }
-            if (type == EffectType.CAT) { Thread.sleep(2500); shot("preview_CAT_walking"); Thread.sleep(5500) } else Thread.sleep(8000)
+            if (type == EffectType.CAT) { Thread.sleep(2500); shot("preview_CAT_walking"); Thread.sleep(5500) }
+            else if (type == EffectType.CRACK) { repeat(4) { Thread.sleep(1500); device.click(device.displayWidth / 5, device.displayHeight / 25) }; Thread.sleep(1500) }
+            else Thread.sleep(if (type == EffectType.ROAST) 2500 else 8000)
             assertTrue("$type", showing())
             shot("preview_$type")
-            waitFor("$type ends", 4000) { !showing() }
+            waitFor("$type ends", 10_000) { !showing() }
         }
         onMain { Overlay.startPreview(app, EffectType.entries, Store.settings.value) }
         Thread.sleep(500); assertTrue(showing())

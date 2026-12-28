@@ -11,4 +11,6 @@ status=0
 grep -qE '^OK \(' out/tests.txt || { echo "DEVICE TESTS FAILED"; status=1; }
 if grep -E 'FATAL EXCEPTION|ANR in dev.touchgrass|Fatal signal' -A 12 out/logcat.txt | grep -i touchgrass; then echo "CRASH FOUND"; status=1; fi
 grep -i 'untrusted touch' out/logcat.txt && { echo "TOUCHES BLOCKED"; status=1; }
+grep -q 'crack from tap' out/logcat.txt || { echo 'FAILED: taps never made cracks'; status=1; }
+grep -o 'crack from tap.*' out/logcat.txt | sort | uniq -c | sed 's/^/cracks /'
 exit $status
