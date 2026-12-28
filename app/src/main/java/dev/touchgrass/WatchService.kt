@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.util.Log
 import dev.touchgrass.fx.Scene
 import dev.touchgrass.logic.*
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Looks at the foreground app about once a second and feeds the overlay. */
 class WatchService : Service() {
@@ -102,7 +103,10 @@ class WatchService : Service() {
         val used = engine.tick(now, pkg.takeIf { timing != null }, timing?.breakMs ?: 0, counting = !snoozed)
         if (now - lastSave !in 0..10_000) { Store.saveUsage(engine.snapshot()); lastSave = now }
 
+        lastCheck.value = now
         if (pkg == null || timing == null) {
+            if (pkg != null && pkg != packageName && !SafetyRules.isProtected(pkg, protectedApps))
+                lastSeen.value = "${Apps.label(this, pkg)} was open, but it isn't on your list."
             Overlay.setLive(this, null)
             notify(if (snoozed) "Snoozed" else IDLE_TEXT)
             return false
@@ -119,6 +123,15 @@ class WatchService : Service() {
             settings.customRoasts, settings.onlyCustomRoasts, settings.sound, settings.vibration,
         )
         Overlay.setLive(this, scene)
+        lastSeen.value = "$name: ${clock(used)} used of a ${clock(timing.limitMs)} limit. " + when {
+            snoozed -> "Hidden: snoozed."
+            severity == 0f -> "Effects start at the limit."
+            Overlay.isShowing -> "Effects were showing."
+            !killSwitchVisible(this) -> "Hidden: notifications are off."
+            Overlay.inCall(this) -> "Hidden: the phone reported a call."
+            !Permissions.overlay(this) -> "Hidden: display over other apps is off."
+            else -> "Hidden: every effect is off, or the phone refused to draw."
+        }
         notify(when {
             snoozed -> "Snoozed"
             severity > 0 -> "Over the limit in $name. Tap Snooze or Stop to clear the screen."
@@ -134,7 +147,8 @@ class WatchService : Service() {
             events.getNextEvent(e)
             when (e.eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> tracker.onResumed(e.packageName, e.className)
-                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED ->
+                // STOPPED is ignored on purpose: it can arrive late, from an old copy of the screen now open.
+                UsageEvents.Event.ACTIVITY_PAUSED ->
                     tracker.onPaused(e.packageName, e.className, e.timeStamp)
             }
             if (e.timeStamp >= eventsFrom) eventsFrom = e.timeStamp // re-reads the last event, which is harmless
@@ -174,6 +188,12 @@ class WatchService : Service() {
         private const val IDLE_TEXT = "Snooze or stop effects from here"
         const val ACTION_SNOOZE = "dev.touchgrass.SNOOZE"
         const val ACTION_KILL = "dev.touchgrass.KILL"
+
+        /** For the status shown in the app: when we last looked, and what we last saw. */
+        val lastCheck = MutableStateFlow(0L)
+        val lastSeen = MutableStateFlow("")
+
+        private fun clock(ms: Long) = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
 
         fun createChannel(c: Context) {
             c.getSystemService(NotificationManager::class.java).createNotificationChannel(

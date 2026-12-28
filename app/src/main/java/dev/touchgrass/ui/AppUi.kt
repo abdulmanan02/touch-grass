@@ -177,6 +177,16 @@ private fun Home(resumes: Int, openSetup: () -> Unit, openApps: () -> Unit) {
                 WatchService.startIfEnabled(c) // when off, the service notices and stops itself
             }
             if (s.isSnoozed(now)) TextButton({ Store.update { it.copy(snoozedUntil = 0) } }) { Text("End snooze") }
+            if (s.enabled && ready) {
+                val checked by WatchService.lastCheck.collectAsState()
+                val seen by WatchService.lastSeen.collectAsState()
+                if (now - checked < 5000) Note("✓ Watcher is running", MaterialTheme.colorScheme.primary)
+                else {
+                    Note("✗ Watcher isn't running", MaterialTheme.colorScheme.error)
+                    OutlinedButton({ WatchService.startIfEnabled(c) }) { Text("Start it") }
+                }
+                Note(seen.ifEmpty { "Open one of your apps, then come back here to see what was noticed." })
+            }
             val left = (s.testModeUntil - now) / 1000
             Toggle("Test mode", left > 0,
                 if (left > 0) "10-second limit. Turns itself off in ${left / 60 + 1} min" else "10-second limit, ruined within a minute") { on ->

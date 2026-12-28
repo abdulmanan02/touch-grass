@@ -61,8 +61,11 @@ class DeviceTest {
         openOwnApp()
         openFake()
         val opened = SystemClock.uptimeMillis()
+        // A second copy of the same screen: the first one stops late and must not look like leaving.
+        sh("am start -W -f 0x18000000 -n $FAKE/$FAKE.FakeSocialActivity")
         Thread.sleep(6000)
         assertFalse("effects before the limit", showing())
+        assertTrue(WatchService.lastSeen.value, WatchService.lastSeen.value.contains("0:10 limit"))
         waitFor("effects after the limit", 12_000) { showing() }
         for (at in listOf(16, 28, 40, 55)) {
             Thread.sleep((opened + at * 1000 - SystemClock.uptimeMillis()).coerceAtLeast(0))
@@ -84,6 +87,13 @@ class DeviceTest {
         assertFalse("came back while snoozed", showing())
         Store.update { it.copy(snoozedUntil = 0) }
         waitFor("back after snooze", 4000) { showing() }
+
+        openOwnApp()
+        assertTrue(device.wait(Until.hasObject(By.textContains("Watcher is running")), 6000))
+        assertTrue(WatchService.lastSeen.value, WatchService.lastSeen.value.contains("showing"))
+        shot("ui_status")
+        openFake()
+        waitFor("back again", 4000) { showing() }
 
         action("Stop")
         waitFor("stop", 1500) { !showing() }
