@@ -116,7 +116,7 @@ private fun Setup(resumes: Int, askNotifications: () -> Unit, done: () -> Unit) 
         Note("Turn these on, top to bottom. Each button opens the right page.")
         Permission("Usage access", "Lets the app see which app is open.", status[0], "Open") { Permissions.openUsage(c) }
         Permission("Display over other apps", "Lets it draw on top of them.", status[1], "Open") { Permissions.openOverlay(c) }
-        Permission("Notifications", "Holds the Snooze and Stop buttons. No effects are shown without it.", status[2], "Allow", askNotifications)
+        Permission("Notifications", "Holds the Snooze and Stop buttons. No effects are shown without it.", status[2], "Allow", open = askNotifications)
         Permission("Battery: No restrictions", "Stops the phone from closing the app in the background.", status[3], "Allow",
             extra = if (Permissions.isXiaomi) ("Xiaomi battery page" to { Permissions.openMiuiBattery(c) }) else null) { Permissions.openBattery(c) }
         if (Permissions.isXiaomi) Permission(
